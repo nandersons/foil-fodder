@@ -13,7 +13,7 @@ export default function MethodologyPage() {
         <p className="text-[11px] uppercase tracking-[0.28em] text-foil-2">How scoring works</p>
         <h1 className="mt-3 font-serif text-5xl text-ink">Methodology</h1>
         <p className="mt-4 text-lg leading-8 text-muted">
-          Poke Mood watches YouTube videos from people who talk about unopened Pokémon
+          Foil Fodder watches YouTube videos from people who talk about unopened Pokémon
           product, then scores what they say. It is not a store, and it is not financial
           advice.
         </p>
