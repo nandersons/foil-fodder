@@ -52,7 +52,7 @@ export function CallList({
         ) : (
           items.map((item, index) => {
             const tone =
-              item.stance === "buy" || item.stance === "hold" ? "bull" : "bear";
+              item.stance === "buy" ? "bull" : item.stance === "hold" ? "hold" : "bear";
             const creator = item.video ? creatorBySlug(item.video.creatorSlug) : undefined;
             return (
               <li key={`${item.quote}-${index}`} className="py-3">
