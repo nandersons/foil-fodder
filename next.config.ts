@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  experimental: {
+    // Hostinger's build sandbox blocks loopback TCP, which the default child-process loaders need.
+    turbopackPluginRuntimeStrategy: "workerThreads",
+  },
   images: {
     localPatterns: [{ pathname: "/avatars/**" }],
     remotePatterns: [
