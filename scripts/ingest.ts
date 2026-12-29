@@ -2,10 +2,13 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { analyzeText, classifyKind } from "../src/lib/analyze";
 import { CREATORS } from "../src/lib/creators";
-import type { AnalyzedVideo, Snapshot } from "../src/lib/types";
+import type { AnalyzedVideo, DatePrecision, Snapshot } from "../src/lib/types";
 import {
   type CaptionCue,
   type RssVideo,
+  type VideoDate,
+  betterDate,
+  createDetailsFetcher,
   fetchChannelAvatar,
   fetchChannelVideos,
   fetchVideoCues,
@@ -16,6 +19,7 @@ import {
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SNAPSHOT_PATH = path.join(ROOT, "src", "data", "snapshot.json");
 const TRANSCRIPT_DIR = path.join(ROOT, "data", "transcripts");
+const DATES_PATH = path.join(ROOT, "data", "video-dates.json");
 const AVATAR_DIR = path.join(ROOT, "public", "avatars");
 const PER_CHANNEL = Number(process.env.FOIL_FUND_VIDEOS ?? 40);
 const LIST_LIMIT = Math.max(PER_CHANNEL * 2, 80);
@@ -53,8 +57,50 @@ async function loadCachedText(videoId: string): Promise<string | null> {
   }
 }
 
-async function ingestCreator(slug: string, channelId: string) {
-  const listed = await fetchChannelVideos(channelId, LIST_LIMIT);
+type KnownDates = Map<string, VideoDate>;
+
+/**
+ * Real dates from earlier runs. The snapshot carries them between machines; the
+ * local file also covers videos the last snapshot left out. Entries without a
+ * recorded precision come from older snapshots and may be estimates.
+ */
+async function loadKnownDates(): Promise<KnownDates> {
+  const known: KnownDates = new Map();
+  const add = (id: string, date: { publishedAt: string; datePrecision?: DatePrecision }) => {
+    const { publishedAt, datePrecision } = date;
+    if (datePrecision !== "time" && datePrecision !== "day") return;
+    if (!Number.isFinite(Date.parse(publishedAt))) return;
+    const candidate = { publishedAt, datePrecision };
+    known.set(id, betterDate(known.get(id) ?? candidate, candidate));
+  };
+  try {
+    const snapshot = JSON.parse(await readFile(SNAPSHOT_PATH, "utf8")) as Snapshot;
+    for (const video of snapshot.videos) add(video.id, video);
+  } catch {
+    /* no usable snapshot */
+  }
+  try {
+    const saved = JSON.parse(await readFile(DATES_PATH, "utf8")) as Record<string, VideoDate>;
+    for (const [id, date] of Object.entries(saved)) add(id, date);
+  } catch {
+    /* no usable file */
+  }
+  return known;
+}
+
+async function saveKnownDates(known: KnownDates) {
+  await mkdir(path.dirname(DATES_PATH), { recursive: true });
+  await writeFile(DATES_PATH, `${JSON.stringify(Object.fromEntries(known), null, 2)}\n`, "utf8");
+}
+
+async function ingestCreator(
+  slug: string,
+  channelId: string,
+  knownDates: KnownDates,
+  fetchVideoDetails: ReturnType<typeof createDetailsFetcher>,
+) {
+  const { videos: listed, feedError } = await fetchChannelVideos(channelId, LIST_LIMIT);
+  if (feedError) process.stderr.write(`  feed failed after retries: ${feedError}\n`);
   const videos = pickVideos(listed, PER_CHANNEL);
   process.stdout.write(`  listed ${listed.length}, keeping ${videos.length}\n`);
   const analyzed: AnalyzedVideo[] = [];
@@ -82,23 +128,33 @@ async function ingestCreator(slug: string, channelId: string) {
       await sleep(550);
     }
 
-    const text = transcript || video.description || video.title;
+    let date = betterDate(knownDates.get(video.id) ?? video, video);
+    let description = video.description;
+    if (date.datePrecision === "estimated" || (!transcript && !description)) {
+      const details = await fetchVideoDetails(video.id);
+      date = betterDate(date, details.date);
+      description ||= details.description;
+    }
+    if (date.datePrecision !== "estimated") knownDates.set(video.id, date);
+
+    const text = transcript || description || video.title;
     const source = transcript ? "transcript" : "rss";
-    analyzed.push(
-      analyzeText({
+    analyzed.push({
+      ...analyzeText({
         id: video.id,
         creatorSlug: slug,
         title: video.title,
-        publishedAt: video.publishedAt,
+        publishedAt: date.publishedAt,
         url: video.url,
         source,
         text,
         cues: cues ?? undefined,
       }),
-    );
+      datePrecision: date.datePrecision,
+    });
   }
 
-  return analyzed;
+  return { analyzed, feedError };
 }
 
 async function saveChannelAvatar(slug: string, channelId: string): Promise<string | null> {
@@ -123,14 +179,45 @@ async function saveChannelAvatar(slug: string, channelId: string): Promise<strin
   return `/avatars/${slug}.jpg`;
 }
 
+function printDateSummary(videos: AnalyzedVideo[], feedFailures: string[], skipped: string[]) {
+  const count = (precision: DatePrecision) =>
+    videos.filter((video) => video.datePrecision === precision).length;
+  const exact = count("time");
+  const day = count("day");
+  const names = (list: string[]) => (list.length ? list.join(", ") : "none");
+  process.stdout.write(
+    [
+      "",
+      "Publish dates",
+      `  real       ${exact + day} (${exact} exact time, ${day} calendar day)`,
+      `  estimated  ${count("estimated")}`,
+      `  feed failures     ${names(feedFailures)}`,
+      `  channels skipped  ${names(skipped)}`,
+      "",
+    ].join("\n"),
+  );
+}
+
 async function main() {
   const videos: AnalyzedVideo[] = [];
+  const feedFailures: string[] = [];
+  const skipped: string[] = [];
+  const knownDates = await loadKnownDates();
+  const fetchVideoDetails = createDetailsFetcher();
   for (const creator of CREATORS) {
     process.stdout.write(`\n${creator.name}\n`);
     try {
-      const batch = await ingestCreator(creator.slug, creator.channelId);
-      videos.push(...batch);
+      const { analyzed, feedError } = await ingestCreator(
+        creator.slug,
+        creator.channelId,
+        knownDates,
+        fetchVideoDetails,
+      );
+      videos.push(...analyzed);
+      if (feedError) feedFailures.push(`${creator.name} (${feedError})`);
+      await saveKnownDates(knownDates);
     } catch (error) {
+      skipped.push(creator.name);
       process.stderr.write(`  failed: ${(error as Error).message}\n`);
     }
   }
@@ -161,6 +248,7 @@ async function main() {
   process.stdout.write(
     `\nWrote ${videos.length} videos (${withTranscripts} with transcripts, ${withTimes} with timed quotes, ${Object.keys(avatars).length} thumbnails) to src/data/snapshot.json\n`,
   );
+  printDateSummary(videos, feedFailures, skipped);
 }
 
 main().catch((error) => {

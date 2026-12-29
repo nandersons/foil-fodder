@@ -1,6 +1,11 @@
 export type VideoKind = "market" | "rip" | "short" | "other";
 export type Stance = "buy" | "sell" | "hold" | "avoid";
 export type Source = "transcript" | "rss";
+/**
+ * "time" is YouTube's exact timestamp, "day" is YouTube's calendar date, and
+ * "estimated" is worked out from text such as "3 weeks ago".
+ */
+export type DatePrecision = "time" | "day" | "estimated";
 
 export type Creator = {
   slug: string;
@@ -54,6 +59,8 @@ export type AnalyzedVideo = {
   creatorSlug: string;
   title: string;
   publishedAt: string;
+  /** Missing in snapshots written before this was recorded; those dates are not trusted. */
+  datePrecision?: DatePrecision;
   url: string;
   source: Source;
   kind: VideoKind;

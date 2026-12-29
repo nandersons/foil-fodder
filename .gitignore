@@ -35,6 +35,7 @@ yarn-error.log*
 
 # full caption caches from ingest — snapshot.json is the public extract
 /data/transcripts/
+/data/video-dates.json
 
 # vercel
 .vercel
