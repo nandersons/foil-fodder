@@ -162,7 +162,7 @@ async function fetchRssVideos(channelId: string): Promise<RssVideo[]> {
     {
       headers: {
         "user-agent":
-          "FoilFund/0.1 (+https://foilfund.com; sealed Pokemon research desk)",
+          "FoilFodder/0.1 (+https://foilfodder.com; sealed Pokemon research desk)",
       },
     },
   );
