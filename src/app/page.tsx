@@ -19,7 +19,7 @@ export default function PulsePage() {
           What creators are actually saying, not what the thumbnail claims.
         </h1>
         <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
-          Poke Mood reads public YouTube captions from people who talk about unopened
+          Foil Fodder reads public YouTube captions from people who talk about unopened
           Pokémon product. We score whether they sound optimistic or pessimistic about
           sets and eras, and rank creators by how much they actually talk about that —
           not by who is more upbeat. A set or era only gets that label after enough

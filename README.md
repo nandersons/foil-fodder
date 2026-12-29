@@ -1,6 +1,6 @@
-# Poke Mood
+# Foil Fodder
 
-Poke Mood reads public YouTube captions from creators who talk about unopened Pokémon boxes and packs, scores whether they sound optimistic or pessimistic, and ranks them on a leaderboard.
+Foil Fodder reads public YouTube captions from creators who talk about unopened Pokémon boxes and packs, scores whether they sound optimistic or pessimistic, and ranks them on a leaderboard.
 
 ## Run it
 
