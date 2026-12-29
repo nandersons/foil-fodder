@@ -21,8 +21,8 @@ const instrument = Instrument_Serif({
 
 export const metadata: Metadata = {
   title: {
-    default: "Foil Fund",
-    template: "%s · Foil Fund",
+    default: "Poke Mood",
+    template: "%s · Poke Mood",
   },
   description:
     "We read YouTube videos from Pokémon creators who talk about unopened product, then rank how optimistic or pessimistic they sound about sets and eras.",
