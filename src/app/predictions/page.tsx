@@ -129,7 +129,9 @@ export default function PredictionsPage() {
                       {STANCE_ORDER.map((stance) => (
                         <span
                           key={stance}
-                          className={stance === "buy" || stance === "hold" ? "bull" : "bear"}
+                          className={
+                            stance === "buy" ? "bull" : stance === "hold" ? "hold" : "bear"
+                          }
                         >
                           {callLabel(stance)} {row[stance]}
                         </span>
@@ -161,7 +163,11 @@ export default function PredictionsPage() {
                     <li key={`${call.quote}-${index}`} className="text-sm">
                       <span
                         className={`mr-2 text-[11px] uppercase tracking-[0.16em] ${
-                          call.stance === "buy" || call.stance === "hold" ? "bull" : "bear"
+                          call.stance === "buy"
+                            ? "bull"
+                            : call.stance === "hold"
+                              ? "hold"
+                              : "bear"
                         }`}
                       >
                         {callLabel(call.stance)}
