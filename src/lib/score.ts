@@ -6,6 +6,7 @@ const SET_MIN_VIDEOS = 4;
 const SET_MIN_MENTIONS = 10;
 const ERA_MIN_VIDEOS = 5;
 const ERA_MIN_MENTIONS = 16;
+const MIN_OUTLOOK_TAKES = 3;
 const RECENCY_HALF_LIFE_DAYS = 21;
 const COVERAGE_VIDEOS = 24;
 
@@ -86,6 +87,15 @@ function enoughTalk(videos: number, mentions: number, minVideos: number, minMent
   return videos >= minVideos && mentions >= minMentions;
 }
 
+function isOutlookTake(sentiment: number) {
+  return sentiment !== 0;
+}
+
+function setOrEraStance(sentiment: number, enough: boolean, takes: number): CreatorScore["stance"] {
+  if (!enough || takes < MIN_OUTLOOK_TAKES) return "neutral";
+  return stanceFromSentiment(sentiment);
+}
+
 export function scoreSets(
   videos: AnalyzedVideo[],
   nowMs: number,
@@ -101,6 +111,7 @@ export function scoreSets(
       videos: Set<string>;
       sentimentSum: number;
       weight: number;
+      takes: number;
     }
   >();
 
@@ -115,14 +126,18 @@ export function scoreSets(
         videos: new Set<string>(),
         sentimentSum: 0,
         weight: 0,
+        takes: 0,
       };
       if (typeof set.sentiment !== "number") continue;
       const talk = set.talkSeconds ?? set.mentions;
       const setWeight = weight * Math.log1p(Math.max(0, talk));
       current.mentions += set.mentions * video.weight;
       current.videos.add(video.id);
-      current.sentimentSum += set.sentiment * setWeight;
-      current.weight += setWeight;
+      if (isOutlookTake(set.sentiment)) {
+        current.sentimentSum += set.sentiment * setWeight;
+        current.weight += setWeight;
+        current.takes += 1;
+      }
       map.set(set.key, current);
     }
   }
@@ -139,7 +154,7 @@ export function scoreSets(
         mentions,
         videos: value.videos.size,
         sentiment: Number(sentiment.toFixed(3)),
-        stance: enough ? stanceFromSentiment(sentiment) : "neutral",
+        stance: setOrEraStance(sentiment, enough, value.takes),
         enough,
       } satisfies SetScore;
     })
@@ -157,6 +172,7 @@ export function scoreEras(videos: AnalyzedVideo[], nowMs: number): EraScore[] {
       videos: Set<string>;
       sentimentSum: number;
       weight: number;
+      takes: number;
     }
   >();
 
@@ -167,6 +183,7 @@ export function scoreEras(videos: AnalyzedVideo[], nowMs: number): EraScore[] {
       videos: new Set<string>(),
       sentimentSum: 0,
       weight: 0,
+      takes: 0,
     };
     map.set(key, current);
     return current;
@@ -185,8 +202,11 @@ export function scoreEras(videos: AnalyzedVideo[], nowMs: number): EraScore[] {
       const setWeight = weight * Math.log1p(Math.max(0, talk));
       current.mentions += set.mentions * video.weight;
       current.videos.add(video.id);
-      current.sentimentSum += set.sentiment * setWeight;
-      current.weight += setWeight;
+      if (isOutlookTake(set.sentiment)) {
+        current.sentimentSum += set.sentiment * setWeight;
+        current.weight += setWeight;
+        current.takes += 1;
+      }
     }
   }
 
@@ -201,7 +221,7 @@ export function scoreEras(videos: AnalyzedVideo[], nowMs: number): EraScore[] {
         mentions,
         videos: value.videos.size,
         sentiment: Number(sentiment.toFixed(3)),
-        stance: enough ? stanceFromSentiment(sentiment) : "neutral",
+        stance: setOrEraStance(sentiment, enough, value.takes),
         enough,
       } satisfies EraScore;
     })

@@ -53,9 +53,13 @@ export default function MethodologyPage() {
           they are. Outlook sits in its own column, so someone who is pessimistic can
           still rank high if they talk about sets a lot. Confidence is how sure they
           sound on those set takes — hedges like “I don’t know” on a reprint call count,
-          saying “definitely” while chatting about something else does not. We only call
-          a set or era optimistic, pessimistic, or mixed after several videos have
-          talked about it. Until then the site says there is too little talk.
+          saying “definitely” while chatting about something else does not. Set and era
+          outlook uses only mentions that include an outlook take. A mention with no take
+          still counts as talk, but it does not pull the average toward mixed. We only call
+          a set or era optimistic or pessimistic after enough videos have talked about it
+          and at least three takes contribute. If talk is enough but fewer than three takes
+          land, the site says mixed. Until there is enough talk, the site says there is too
+          little talk.
         </p>
         <p>
           We do not republish full transcripts. The public site keeps short excerpts that
